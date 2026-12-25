@@ -2,6 +2,8 @@
 
 A pure-frontend **Family Feud** game built with React, TypeScript, and Vite — designed for zero-backend play on a projector/laptop (`#public`) paired with a read-only host phone reference (`#host`) via QR codes.
 
+Available at: https://satinder-sikand.github.io/family-feud/
+
 ## How It Works
 
 ### 1. Play / Projector Mode (`#public`) — Full Game Control
