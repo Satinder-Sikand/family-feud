@@ -2,8 +2,8 @@ import LZString from 'lz-string';
 import type { FeudBank, FeudQuestion } from '../types/feud';
 
 // Keep each QR chunk at 450 characters for reliable camera scanning
-const MAX_SINGLE_QR_PAYLOAD = 450;
-const CHUNK_DATA_SIZE = 450;
+const MAX_SINGLE_QR_PAYLOAD = 390;
+const CHUNK_DATA_SIZE = 390;
 
 function stripQuestions(questions: FeudQuestion[]): FeudQuestion[] {
   return questions.map((q) => ({
