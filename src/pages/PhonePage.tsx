@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import jsQR from 'jsqr';
 import {
   Camera,
   Check,
@@ -195,6 +196,40 @@ export function PhonePage({ onBackToSetup }: { onBackToSetup?: () => void }) {
 
   const startCameraScan = async () => {
     setScanMessage('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setScanMessage('Camera access requires HTTPS (or localhost). Paste QR chunks below.');
+      return;
+    }
+
+    try {
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+      streamRef.current = stream;
+      setCameraActive(true);
+    } catch {
+      setScanMessage('Could not access camera. Check permissions or paste QR chunks below.');
+    }
+  };
+
+  // Attach MediaStream to <video> after React mounts it, and run QR decode loop
+  useEffect(() => {
+    if (!cameraActive || !streamRef.current || !videoRef.current) return;
+
+    const video = videoRef.current;
+    video.srcObject = streamRef.current;
+    video.play().catch(() => {});
+
+    let cancelled = false;
+    let rafId = 0;
+    let lastScanTime = 0;
+
     const Detector = (
       window as unknown as {
         BarcodeDetector?: new (opts: { formats: string[] }) => {
@@ -203,41 +238,53 @@ export function PhonePage({ onBackToSetup }: { onBackToSetup?: () => void }) {
       }
     ).BarcodeDetector;
 
-    if (!Detector) {
-      setScanMessage('Built-in camera BarcodeDetector is not supported in this browser. Paste QR chunks below or scan a single QR with your camera app.');
-      return;
-    }
+    const nativeDetector = Detector ? new Detector({ formats: ['qr_code'] }) : null;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-      });
-      streamRef.current = stream;
-      setCameraActive(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      const detector = new Detector({ formats: ['qr_code'] });
-      const loop = async () => {
-        if (!streamRef.current || !videoRef.current) return;
-        try {
-          const codes = await detector.detect(videoRef.current);
-          for (const c of codes) {
-            if (c.rawValue) handleScannedPayload(c.rawValue);
+    const tick = async (now: number) => {
+      if (cancelled) return;
+      if (video.readyState >= 2 && video.videoWidth > 0 && now - lastScanTime >= 120) {
+        lastScanTime = now;
+        let found = false;
+        if (nativeDetector) {
+          try {
+            const codes = await nativeDetector.detect(video);
+            for (const c of codes) {
+              if (c.rawValue) {
+                handleScannedPayload(c.rawValue);
+                found = true;
+              }
+            }
+          } catch {
+            // fall through to jsQR
           }
-        } catch {
-          // ignore frame read errors
         }
-        if (streamRef.current) {
-          requestAnimationFrame(loop);
+        if (!found && ctx) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const decoded = jsQR(imageData.data, canvas.width, canvas.height, {
+            inversionAttempts: 'dontInvert',
+          });
+          if (decoded?.data) {
+            handleScannedPayload(decoded.data);
+          }
         }
-      };
-      requestAnimationFrame(loop);
-    } catch {
-      setScanMessage('Could not access camera. Check permissions or paste QR chunks below.');
-    }
-  };
+      }
+      if (!cancelled) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [cameraActive, handleScannedPayload]);
 
   const doneCount = orderedMain.filter((q) => progress.doneQuestionIds.includes(q.id)).length;
   const currentMarkedIds = currentQuestion
@@ -313,9 +360,10 @@ export function PhonePage({ onBackToSetup }: { onBackToSetup?: () => void }) {
           {cameraActive && (
             <video
               ref={videoRef}
+              autoPlay
               playsInline
               muted
-              style={{ width: '100%', borderRadius: 10, marginBottom: 10, background: '#000', maxHeight: 240 }}
+              style={{ width: '100%', borderRadius: 10, marginBottom: 10, background: '#000', maxHeight: 260, objectFit: 'cover' }}
             />
           )}
 
