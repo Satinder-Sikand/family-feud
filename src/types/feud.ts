@@ -69,6 +69,8 @@ export interface FastMoneyState {
   memberBName: string;
   stage: 'setup' | 'member-a' | 'member-b' | 'results';
   activeQuestionIndex?: number;
+  awardedTeam?: 'A' | 'B' | null;
+  awardedPoints?: number;
   timeLeft: number; // 20s for A, 25s for B
   timerRunning: boolean;
   memberAEntries: FastMoneyEntry[];

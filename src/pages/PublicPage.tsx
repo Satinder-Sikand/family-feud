@@ -257,6 +257,56 @@ export function PublicPage({ bank, gameState, onUpdateState, onNavigate }: Publi
     }));
   };
 
+  const handleAwardFastMoney = (teamId: 'A' | 'B', points: number) => {
+    onUpdateState((prev) => {
+      const previousTeam = prev.fastMoney.awardedTeam ?? null;
+      const previousPoints = prev.fastMoney.awardedPoints ?? 0;
+
+      const teams = prev.teams.map((team) => {
+        let score = team.score;
+        if (previousTeam === team.id) score -= previousPoints;
+        if (teamId === team.id) score += points;
+        return { ...team, score: Math.max(0, score) };
+      }) as GameState['teams'];
+
+      return {
+        ...prev,
+        teams,
+        fastMoney: {
+          ...prev.fastMoney,
+          awardedTeam: teamId,
+          awardedPoints: points,
+        },
+        updatedAt: Date.now(),
+      };
+    });
+  };
+
+  const handleUndoFastMoneyAward = () => {
+    onUpdateState((prev) => {
+      const previousTeam = prev.fastMoney.awardedTeam ?? null;
+      const previousPoints = prev.fastMoney.awardedPoints ?? 0;
+      if (!previousTeam || previousPoints <= 0) return prev;
+
+      const teams = prev.teams.map((team) =>
+        team.id === previousTeam
+          ? { ...team, score: Math.max(0, team.score - previousPoints) }
+          : team
+      ) as GameState['teams'];
+
+      return {
+        ...prev,
+        teams,
+        fastMoney: {
+          ...prev.fastMoney,
+          awardedTeam: null,
+          awardedPoints: 0,
+        },
+        updatedAt: Date.now(),
+      };
+    });
+  };
+
   const handleEndGame = () => {
     soundEngine.playWinner();
     onUpdateState((prev) => ({
@@ -920,9 +970,35 @@ export function PublicPage({ bank, gameState, onUpdateState, onNavigate }: Publi
               <div style={{ fontSize: '2.4rem', fontWeight: 900, color: fmTotalPoints >= 200 ? 'var(--green)' : 'var(--gold)', marginBottom: 12 }}>
                 {fmTotalPoints} POINTS {fmTotalPoints >= 200 ? '— 200+ REACHED! WINNER!' : '— Short of 200'}
               </div>
-              <button className="btn btn-green" onClick={handleEndGame}>
-                Finish Game
-              </button>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                {gameState.fastMoney.awardedTeam ? (
+                  <>
+                    <button
+                      className="btn btn-green"
+                      disabled
+                    >
+                      {(gameState.fastMoney.awardedPoints ?? 0)} Points Awarded to{' '}
+                      {gameState.fastMoney.awardedTeam === 'A' ? teamA.name : teamB.name}
+                    </button>
+                    <button className="btn btn-ghost" onClick={handleUndoFastMoneyAward}>
+                      Undo Award
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="btn btn-green"
+                    onClick={() =>
+                      handleAwardFastMoney(gameState.fastMoney.activeTeam, fmTotalPoints)
+                    }
+                  >
+                    Award {fmTotalPoints} Points to{' '}
+                    {gameState.fastMoney.activeTeam === 'A' ? teamA.name : teamB.name}
+                  </button>
+                )}
+                <button className="btn btn-gold" onClick={handleEndGame}>
+                  Finish Game
+                </button>
+              </div>
             </div>
           )}
         </div>

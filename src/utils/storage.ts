@@ -49,6 +49,8 @@ export function createInitialFastMoneyState(bank: FeudBank): FastMoneyState {
     memberBName: 'Player 2',
     stage: 'setup',
     activeQuestionIndex: 0,
+    awardedTeam: null,
+    awardedPoints: 0,
     timeLeft: 20,
     timerRunning: false,
     memberAEntries: fmQuestions.map((q) => ({
