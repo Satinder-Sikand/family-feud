@@ -20,7 +20,7 @@ interface QrSharePanelProps {
 
 export function QrSharePanel({ bank, compact = false }: QrSharePanelProps) {
   const [chunkIndex, setChunkIndex] = useState(0);
-  const [autoCycle, setAutoCycle] = useState(true);
+  const [autoCycle, setAutoCycle] = useState(false);
   const [cycleMs, setCycleMs] = useState(1800);
   const [hostLinkQrUrl, setHostLinkQrUrl] = useState('');
   const [chunkQrUrl, setChunkQrUrl] = useState('');
