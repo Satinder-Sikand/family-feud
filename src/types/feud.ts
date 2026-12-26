@@ -68,6 +68,7 @@ export interface FastMoneyState {
   memberAName: string;
   memberBName: string;
   stage: 'setup' | 'member-a' | 'member-b' | 'results';
+  activeQuestionIndex?: number;
   timeLeft: number; // 20s for A, 25s for B
   timerRunning: boolean;
   memberAEntries: FastMoneyEntry[];
@@ -124,6 +125,7 @@ export interface PublicGameState {
   lastOutcome: GameState['lastOutcome'];
   fastMoney: {
     stage: FastMoneyState['stage'];
+    activeQuestionIndex: number;
     activeTeamName: string;
     memberAName: string;
     memberBName: string;

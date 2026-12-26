@@ -48,6 +48,7 @@ export function createInitialFastMoneyState(bank: FeudBank): FastMoneyState {
     memberAName: 'Player 1',
     memberBName: 'Player 2',
     stage: 'setup',
+    activeQuestionIndex: 0,
     timeLeft: 20,
     timerRunning: false,
     memberAEntries: fmQuestions.map((q) => ({
@@ -197,6 +198,7 @@ export function toPublicGameState(state: GameState, bank: FeudBank): PublicGameS
     lastOutcome: state.lastOutcome,
     fastMoney: {
       stage: state.fastMoney.stage,
+      activeQuestionIndex: state.fastMoney.activeQuestionIndex ?? 0,
       activeTeamName: activeTeamObj?.name ?? 'Team A',
       memberAName: state.fastMoney.memberAName,
       memberBName: state.fastMoney.memberBName,

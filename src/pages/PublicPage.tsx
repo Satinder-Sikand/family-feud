@@ -268,6 +268,10 @@ export function PublicPage({ bank, gameState, onUpdateState, onNavigate }: Publi
 
   const [teamA, teamB] = gameState.teams;
   const fmQuestions = bank.fastMoneyQuestions.slice(0, 5);
+  const activeFastMoneyIndex = Math.min(
+    Math.max(gameState.fastMoney.activeQuestionIndex ?? 0, 0),
+    Math.max(fmQuestions.length - 1, 0)
+  );
   const fmTotalPoints =
     gameState.fastMoney.memberAEntries.reduce((s, e) => s + (e.points || 0), 0) +
     gameState.fastMoney.memberBEntries.reduce((s, e) => s + (e.points || 0), 0);
@@ -611,6 +615,7 @@ export function PublicPage({ bank, gameState, onUpdateState, onNavigate }: Publi
                         ...p.fastMoney,
                         stage: stg,
                         timerRunning: false,
+                        activeQuestionIndex: 0,
                         timeLeft: stg === 'member-a' ? 20 : stg === 'member-b' ? 25 : p.fastMoney.timeLeft,
                       },
                       updatedAt: Date.now(),
@@ -750,7 +755,45 @@ export function PublicPage({ bank, gameState, onUpdateState, onNavigate }: Publi
                         {isColA ? gameState.fastMoney.memberAName : gameState.fastMoney.memberBName}
                       </h3>
                       <div style={{ display: 'grid', gap: 8 }}>
-                        {fmQuestions.map((q, idx) => {
+                        {!isEditingThisCol ? (() => {
+                          const q = fmQuestions[activeFastMoneyIndex];
+                          const entry = entries[activeFastMoneyIndex] ?? {
+                            questionId: q?.id ?? '',
+                            answerText: '',
+                            points: 0,
+                          };
+                          if (!q) return null;
+                          return (
+                            <div
+                              style={{
+                                minHeight: 184,
+                                display: 'flex',
+                                flexDirection: 'column',
+                                justifyContent: 'space-between',
+                                padding: 18,
+                                borderRadius: 12,
+                                background: 'linear-gradient(135deg, #17205c, #11164a)',
+                                border: '2px solid var(--gold)',
+                                textAlign: 'center',
+                              }}
+                            >
+                              <div style={{ color: 'var(--gold)', fontWeight: 900, fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                                Question {activeFastMoneyIndex + 1} of {fmQuestions.length}
+                              </div>
+                              <div style={{ fontSize: '1.55rem', fontWeight: 900, lineHeight: 1.25, margin: '12px 0' }}>
+                                {q.question}
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                                <span style={{ textAlign: 'left', fontWeight: 800, textTransform: 'uppercase', color: entry.answerText ? '#fff' : 'var(--text-muted)' }}>
+                                  {entry.answerText || 'Waiting for answer'}
+                                </span>
+                                <span className="answer-slot-points" style={{ fontSize: '1.1rem', padding: '4px 12px' }}>
+                                  {entry.points ?? 0}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })() : fmQuestions.map((q, idx) => {
                           const entry = entries[idx] ?? { questionId: q.id, answerText: '', points: 0 };
                           const memberAEntry = gameState.fastMoney.memberAEntries[idx];
                           const isDuplicate =
@@ -765,19 +808,33 @@ export function PublicPage({ bank, gameState, onUpdateState, onNavigate }: Publi
                                 padding: '8px 10px',
                                 borderRadius: 10,
                                 background: '#13184a',
-                                border: `1px solid ${isDuplicate ? 'var(--red)' : 'rgba(34,197,94,0.35)'}`,
+                                border: `2px solid ${
+                                  idx === activeFastMoneyIndex
+                                    ? 'var(--gold)'
+                                    : isDuplicate
+                                      ? 'var(--red)'
+                                      : 'rgba(34,197,94,0.35)'
+                                }`,
                               }}
                             >
                               {isEditingThisCol ? (
-                                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                                  <span style={{ color: 'var(--text-muted)', fontWeight: 700, width: 24 }}>
-                                    #{idx + 1}
-                                  </span>
-                                  <input
-                                    value={entry.answerText}
-                                    placeholder={`Answer #${idx + 1}`}
-                                    style={{ flex: 1, padding: '6px 8px' }}
-                                    onChange={(e) => {
+                                <div style={{ display: 'grid', gap: 6 }}>
+                                  <div style={{ color: idx === activeFastMoneyIndex ? 'var(--gold)' : 'var(--text-muted)', fontWeight: 800, fontSize: '0.78rem' }}>
+                                    #{idx + 1} — {q.question}
+                                  </div>
+                                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                    <input
+                                      value={entry.answerText}
+                                      placeholder={`Answer #${idx + 1}`}
+                                      style={{ flex: 1, padding: '6px 8px' }}
+                                      onFocus={() =>
+                                        onUpdateState((p) => ({
+                                          ...p,
+                                          fastMoney: { ...p.fastMoney, activeQuestionIndex: idx },
+                                          updatedAt: Date.now(),
+                                        }))
+                                      }
+                                      onChange={(e) => {
                                       const val = e.target.value;
                                       onUpdateState((p) => {
                                         const list = isColA
@@ -788,6 +845,7 @@ export function PublicPage({ bank, gameState, onUpdateState, onNavigate }: Publi
                                           ...p,
                                           fastMoney: {
                                             ...p.fastMoney,
+                                            activeQuestionIndex: idx,
                                             memberAEntries: isColA ? list : p.fastMoney.memberAEntries,
                                             memberBEntries: !isColA ? list : p.fastMoney.memberBEntries,
                                           },
@@ -795,37 +853,46 @@ export function PublicPage({ bank, gameState, onUpdateState, onNavigate }: Publi
                                         };
                                       });
                                     }}
-                                  />
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    value={entry.points}
-                                    style={{ width: 64, textAlign: 'center', padding: '6px 4px' }}
-                                    onChange={(e) => {
-                                      const pts = Number(e.target.value) || 0;
-                                      onUpdateState((p) => {
-                                        const list = isColA
-                                          ? [...p.fastMoney.memberAEntries]
-                                          : [...p.fastMoney.memberBEntries];
-                                        list[idx] = { ...list[idx], questionId: q.id, points: pts };
-                                        return {
+                                    />
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={100}
+                                      value={entry.points}
+                                      style={{ width: 64, textAlign: 'center', padding: '6px 4px' }}
+                                      onFocus={() =>
+                                        onUpdateState((p) => ({
                                           ...p,
-                                          fastMoney: {
-                                            ...p.fastMoney,
-                                            memberAEntries: isColA ? list : p.fastMoney.memberAEntries,
-                                            memberBEntries: !isColA ? list : p.fastMoney.memberBEntries,
-                                          },
+                                          fastMoney: { ...p.fastMoney, activeQuestionIndex: idx },
                                           updatedAt: Date.now(),
-                                        };
-                                      });
-                                    }}
-                                  />
-                                  {isDuplicate && (
-                                    <span className="badge badge-red" title="Duplicate answer">
-                                      <ShieldAlert size={12} />
-                                    </span>
-                                  )}
+                                        }))
+                                      }
+                                      onChange={(e) => {
+                                        const pts = Number(e.target.value) || 0;
+                                        onUpdateState((p) => {
+                                          const list = isColA
+                                            ? [...p.fastMoney.memberAEntries]
+                                            : [...p.fastMoney.memberBEntries];
+                                          list[idx] = { ...list[idx], questionId: q.id, points: pts };
+                                          return {
+                                            ...p,
+                                            fastMoney: {
+                                              ...p.fastMoney,
+                                              activeQuestionIndex: idx,
+                                              memberAEntries: isColA ? list : p.fastMoney.memberAEntries,
+                                              memberBEntries: !isColA ? list : p.fastMoney.memberBEntries,
+                                            },
+                                            updatedAt: Date.now(),
+                                          };
+                                        });
+                                      }}
+                                    />
+                                    {isDuplicate && (
+                                      <span className="badge badge-red" title="Duplicate answer">
+                                        <ShieldAlert size={12} />
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                               ) : (
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
